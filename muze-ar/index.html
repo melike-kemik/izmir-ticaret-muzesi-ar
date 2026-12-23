@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Müze AR rehberi</title>
+<meta name="claude:search" content="Müzede QR kodla açılan, uygulama indirmeden tarayıcıda çalışan interaktif 3B ve artırılmış gerçeklik eser rehberi. Ziyaretçi gemi maketi, seramik ve sikke eserlerini döndürür, bilgi noktalarına dokunur, kısa bir quiz çözer; her eser için QR kodu üretilir. Toprak kırmızısı ve lacivert tonlarında, müze etiketi havasında bir sayfa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f4,#16110e);--ink:light-dark(#1d1612,#f3ece4);--mute:light-dark(#6b5d52,#b9aa9c);--terra:#a8462a;--terra2:light-dark(#f3e3da,#3a2219);--blue:light-dark(#1f4fa3,#8fb2f0);--card:light-dark(#fff,#211915);--line:light-dark(#e6dcd3,#3a2e27);--ok:light-dark(#1f7a4d,#6fd3a0);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.top{background:var(--terra);color:#fff8f2}
+header.top .wrap{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap}
+header.top a.brand{font-family:Marcellus,serif;font-size:22px;text-decoration:none}
+header.top nav{margin-inline-start:auto;display:flex;gap:6px}
+header.top nav a{padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px}
+header.top nav a[aria-current]{background:rgba(255,255,255,.18)}
+.hero{background:var(--terra);color:#fff8f2;padding:28px 0 36px}
+.hero h1{font-size:clamp(34px,6vw,52px)}
+.hero p{margin:10px 0 0;max-width:60ch;font-size:17px;opacity:.92}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 8px}
+.tabs button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px;margin:16px 0 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;display:flex;flex-direction:column}
+.card model-viewer::part(default-progress-bar){display:none}
+.card model-viewer{width:100%;height:220px;background:var(--terra2);--poster-color:transparent;pointer-events:none}
+.card .t{padding:14px 16px 18px}
+.card h3{font-size:24px}
+.card .meta{color:var(--mute);font-size:14px;margin-top:4px}
+.badge{display:inline-block;font-size:13px;padding:2px 8px;border-radius:6px;background:var(--terra2);color:var(--terra);font-weight:600;margin-top:8px}
+:root[data-theme=dark] .badge,:root:not([data-theme=light]) .badge{color:light-dark(var(--terra),#f0a487)}
+.catnote{color:var(--mute);margin:0}
+/* eser */
+.eser{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;padding:24px 0 48px}
+@media(max-width:860px){.eser{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:var(--terra2);border-radius:16px;overflow:hidden;height:min(68vh,620px);min-height:380px}
+.stage model-viewer{width:100%;height:100%;--poster-color:transparent}
+.hot{width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:var(--blue);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.35);padding:0;transition:transform .15s}
+.hot:not([data-visible]){opacity:.35}
+.hot[aria-pressed=true]{background:var(--terra);transform:scale(1.2)}
+.stagebar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.stagebar>*{pointer-events:auto}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.ar{background:var(--blue);color:#fff}
+.prog{position:absolute;left:0;top:0;height:4px;background:var(--terra);width:0;transition:width .2s}
+.hint{position:absolute;top:12px;left:12px;right:12px;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:none}
+.info h1{font-size:clamp(32px,4.5vw,46px)}
+.info .lead{font-size:18px;margin:10px 0 16px}
+dl.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 18px;font-size:15px}
+dl.facts dt{color:var(--mute)}dl.facts dd{margin:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 16px}
+.panel h2{font-size:24px;margin-bottom:8px}
+.pts{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.pts button{width:100%;text-align:start;display:flex;gap:12px;align-items:flex-start;background:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);min-height:44px}
+.pts button[aria-pressed=true]{border-color:var(--terra);background:var(--terra2)}
+.pts .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600}
+.pts button[aria-pressed=true] .n{background:var(--terra)}
+.pts .x{display:none;color:var(--mute);font-size:15px;margin-top:4px}
+.pts button[aria-pressed=true] .x{display:block}
+.q{margin:0 0 16px}
+.q p{font-weight:600;margin:0 0 8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q .opts button{min-height:44px;text-align:start;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.q .opts button.ok{border-color:var(--ok);color:var(--ok);font-weight:600}
+.q .opts button.no{border-color:var(--bad);color:var(--bad)}
+.q .why{font-size:15px;color:var(--mute);margin-top:6px}
+.score{font-weight:600}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none;color:var(--terra)}
+:root[data-theme=dark] .back{color:#f0a487}
+.coords{font:14px/1.4 ui-monospace,monospace;background:var(--bg);padding:8px;border-radius:8px;overflow-wrap:anywhere}
+/* qr */
+.qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:18px;margin:20px 0 48px}
+.qr{background:#fff;color:#1d1612;border-radius:14px;padding:18px;text-align:center;border:1px solid var(--line)}
+.qr img{width:100%;max-width:200px;image-rendering:pixelated;display:block;margin:0 auto 8px}
+.qr h3{font-size:20px}
+.qr .u{font-size:13px;color:#6b5d52;overflow-wrap:anywhere;margin:4px 0 10px}
+.qr .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.qr .btn{min-height:40px;font-size:14px;background:#1d1612;color:#fff}
+.note{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#" id="brand">Müze Rehberi</a>
+  <nav><a href="#" id="nav-home">Eserler</a><a href="#qr" id="nav-qr">QR kodları</a></nav>
+</div></header>
+<main id="app"><div class="wrap" style="padding:40px 20px">Yükleniyor…</div></main>
+<footer><div class="wrap">Uygulama indirmeden çalışır. 3B görünüm her tarayıcıda, odaya yerleştirme (AR) destekleyen Android ve iPhone'larda açılır.</div></footer>
+
+<script src="data.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<script>
+{
+const V = window.MUZE_VERI || {muze:{},kategoriler:[],eserler:[]};
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kat = id => V.kategoriler.find(k => k.id === id) || {ad:id};
+let secKat = 'hepsi';
+try { secKat = localStorage.getItem('muze-kat') || 'hepsi'; } catch(e) {}
+
+document.getElementById('brand').textContent = V.muze.ad || 'Müze Rehberi';
+document.title = (V.muze.ad || 'Müze') + ' · AR rehber';
+
+function siteUrl() {
+  const s = (V.muze.siteAdresi || '').trim();
+  if (s) return s.split('#')[0];
+  return location.href.split('#')[0];
+}
+function setNav(h) {
+  document.getElementById('nav-home').toggleAttribute('aria-current', h !== 'qr');
+  document.getElementById('nav-qr').toggleAttribute('aria-current', h === 'qr');
+}
+
+/* ---------- Ana sayfa ---------- */
+function home() {
+  setNav('');
+  const list = V.eserler.filter(e => secKat === 'hepsi' || e.kategori === secKat);
+  const k = V.kategoriler.find(k => k.id === secKat);
+  app.innerHTML = `
+  <section class="hero"><div class="wrap">
+    <h1>${esc(V.muze.ad)}</h1><p>${esc(V.muze.altBaslik)}</p>
+  </div></section>
+  <div class="wrap">
+    <div class="tabs" role="group" aria-label="Bölümler">
+      ${[{id:'hepsi',ad:'Tümü'}, ...V.kategoriler].map(c => `<button data-k="${esc(c.id)}" aria-pressed="${c.id===secKat}">${esc(c.ad)}</button>`).join('')}
+    </div>
+    <p class="catnote">${k ? esc(k.aciklama) : 'Bir esere dokun, 3B olarak incele.'}</p>
+    <div class="grid">
+      ${list.map(e => `<a class="card" href="#${esc(e.id)}">
+        <model-viewer src="${esc(e.model)}" ${e.gorsel ? `poster="${esc(e.gorsel)}"` : ''} auto-rotate rotation-per-second="20deg" interaction-prompt="none" disable-zoom shadow-intensity="1" camera-orbit="30deg 70deg auto" loading="lazy" alt="${esc(e.ad)}"></model-viewer>
+        <div class="t"><h3>${esc(e.ad)}</h3><div class="meta">${esc(kat(e.kategori).ad)} · ${esc(e.donem)}</div>
+        ${e.ornek ? '<span class="badge">Örnek içerik</span>' : ''}</div></a>`).join('') || '<p>Bu bölümde henüz eser yok.</p>'}
+    </div>
+  </div>`;
+  app.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    secKat = b.dataset.k; try { localStorage.setItem('muze-kat', secKat); } catch(e) {}
+    home();
+  }));
+}
+
+/* ---------- Eser sayfası ---------- */
+function eser(e) {
+  setNav('');
+  const quizState = e.quiz.map(() => null);
+  app.innerHTML = `
+  <div class="wrap">
+    <a class="back" href="#">← Tüm eserler</a>
+    <div class="eser">
+      <div>
+        <div class="stage">
+          <model-viewer id="mv" src="${esc(e.model)}" ${e.gorsel ? `poster="${esc(e.gorsel)}"` : ''} alt="${esc(e.ad)} 3B modeli"
+            camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1.05" interaction-prompt="auto"
+            ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" camera-orbit="30deg 70deg auto">
+            ${e.noktalar.map((n,i) => `<button class="hot" slot="hotspot-${i}" data-i="${i}" data-position="${esc(n.konum)}" data-normal="${esc(n.normal||'0 1 0')}" data-visibility-attribute="visible" aria-label="${esc(n.baslik)}" aria-pressed="false">${i+1}</button>`).join('')}
+            <button slot="ar-button" class="btn ar" style="position:absolute;right:12px;bottom:12px">Odana yerleştir (AR)</button>
+            <div class="prog" slot="progress-bar" id="prog"></div>
+          </model-viewer>
+          <div class="hint" id="hint"></div>
+          <div class="stagebar">
+            <button class="btn alt" id="reset">Görünümü sıfırla</button>
+          </div>
+        </div>
+        <p class="note" id="arnote">Parmağınla döndür, iki parmakla yakınlaştır. Numaralı noktalara dokun.</p>
+      </div>
+      <div class="info">
+        <div class="meta" style="color:var(--mute)">${esc(kat(e.kategori).ad)}</div>
+        <h1>${esc(e.ad)}</h1>
+        ${e.ornek ? '<span class="badge">Örnek içerik, gerçek eser bilgisiyle değiştirilecek</span>' : ''}
+        <p class="lead">${esc(e.ozet)}</p>
+        <dl class="facts">
+          ${[['Dönem',e.donem],['Köken',e.koken],['Malzeme',e.malzeme],['Boyut',e.boyut],['Envanter no',e.envanterNo]].filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}
+        </dl>
+        <section class="panel"><h2>Yakından bak</h2>
+          <ul class="pts">${e.noktalar.map((n,i)=>`<li><button data-i="${i}" aria-pressed="false"><span class="n">${i+1}</span><span><strong>${esc(n.baslik)}</strong><span class="x">${esc(n.metin)}</span></span></button></li>`).join('')}</ul>
+        </section>
+        <section class="panel"><h2>Hikâyesi</h2><p style="margin:0">${esc(e.aciklama)}</p></section>
+        ${e.quiz.length ? `<section class="panel" id="quiz"><h2>Kısa quiz</h2>
+          ${e.quiz.map((q,qi)=>`<div class="q" data-q="${qi}"><p>${qi+1}. ${esc(q.soru)}</p><div class="opts">${q.secenekler.map((s,si)=>`<button data-s="${si}">${esc(s)}</button>`).join('')}</div><div class="why" hidden></div></div>`).join('')}
+          <div class="score" id="score"></div></section>` : ''}
+        <details class="panel"><summary style="cursor:pointer;font-weight:600;min-height:28px">İçerik ekleyenler için: bilgi noktası konumu bul</summary>
+          <p class="note">Aşağıdaki düğmeye bas, sonra 3B modelde nokta koymak istediğin yere dokun. Çıkan konum ve normal değerlerini data.js içindeki "noktalar" listesine yapıştır.</p>
+          <button class="btn alt" id="pick" aria-pressed="false">Konum seçmeyi aç</button>
+          <div class="coords" id="coords" style="margin-top:10px">Henüz seçilmedi.</div>
+        </details>
+      </div>
+    </div>
+  </div>`;
+  const mv = document.getElementById('mv');
+  const hots = [...app.querySelectorAll('.hot')], items = [...app.querySelectorAll('.pts button')];
+  const orbit0 = '30deg 70deg auto';
+  function sec(i) {
+    const on = items[i].getAttribute('aria-pressed') !== 'true';
+    hots.concat(items).forEach(b => b.setAttribute('aria-pressed', 'false'));
+    if (!on) { mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto'; return; }
+    hots[i].setAttribute('aria-pressed','true'); items[i].setAttribute('aria-pressed','true');
+    const n = e.noktalar[i];
+    mv.cameraTarget = n.konum.split(/\s+/).map(v => v + 'm').join(' ');
+    mv.fieldOfView = '18deg';
+    const hint = document.getElementById('hint');
+    hint.textContent = (i+1) + '. ' + n.baslik + ': ' + n.metin; hint.style.display = 'block';
+  }
+  hots.forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sec(+b.dataset.i); }));
+  items.forEach(b => b.addEventListener('click', () => sec(+b.dataset.i)));
+  document.getElementById('reset').addEventListener('click', () => {
+    mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto'; mv.cameraOrbit = orbit0;
+    hots.concat(items).forEach(b => b.setAttribute('aria-pressed','false'));
+    document.getElementById('hint').style.display = 'none';
+  });
+  mv.addEventListener('progress', ev => {
+    const p = document.getElementById('prog'); if (!p) return;
+    p.style.width = (ev.detail.totalProgress*100) + '%';
+    if (ev.detail.totalProgress >= 1) setTimeout(() => p.style.opacity = 0, 300);
+  });
+  mv.addEventListener('load', () => {
+    if (!mv.canActivateAR) document.getElementById('arnote').textContent = 'Parmağınla döndür, iki parmakla yakınlaştır. Odaya yerleştirme (AR) bu cihazda ya da bu pencerede kullanılamıyor; ARCore destekli Android veya iPhone ile müzede açılan adreste görünür.';
+  });
+  mv.addEventListener('error', () => { document.getElementById('arnote').textContent = '3B model yüklenemedi: ' + e.model; });
+  /* quiz */
+  app.querySelectorAll('.q').forEach(div => {
+    const qi = +div.dataset.q, q = e.quiz[qi];
+    div.querySelectorAll('.opts button').forEach(b => b.addEventListener('click', () => {
+      if (quizState[qi] !== null) return;
+      const si = +b.dataset.s; quizState[qi] = si === q.dogru;
+      div.querySelectorAll('.opts button').forEach(x => { if (+x.dataset.s === q.dogru) x.classList.add('ok'); });
+      if (si !== q.dogru) b.classList.add('no');
+      const w = div.querySelector('.why'); w.hidden = false; w.textContent = (si === q.dogru ? 'Doğru! ' : 'Doğrusu işaretli. ') + (q.aciklama || '');
+      const done = quizState.filter(x => x !== null).length;
+      if (done === e.quiz.length) document.getElementById('score').textContent = `Sonuç: ${quizState.filter(Boolean).length} / ${e.quiz.length}`;
+    }));
+  });
+  /* konum bulucu */
+  let picking = false;
+  const pick = document.getElementById('pick');
+  pick.addEventListener('click', () => { picking = !picking; pick.setAttribute('aria-pressed', picking); pick.textContent = picking ? 'Konum seçmeyi kapat' : 'Konum seçmeyi aç'; });
+  mv.addEventListener('click', ev => {
+    if (!picking) return;
+    const h = mv.positionAndNormalFromPoint(ev.clientX, ev.clientY);
+    const c = document.getElementById('coords');
+    if (!h) { c.textContent = 'Modelin üstüne dokun.'; return; }
+    const f = v => [v.x, v.y, v.z].map(x => +x.toFixed(3)).join(' ');
+    const line = `{ baslik: "", metin: "", konum: "${f(h.position)}", normal: "${f(h.normal)}" },`;
+    c.textContent = line;
+    try { navigator.clipboard.writeText(line).then(() => c.textContent = line + '  (kopyalandı)', () => {}); } catch(x) {}
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ---------- QR sayfası ---------- */
+function qrPage() {
+  setNav('qr');
+  const base = siteUrl();
+  app.innerHTML = `<div class="wrap" style="padding-top:24px">
+    <h1 style="font-size:clamp(32px,5vw,46px)">QR kodları</h1>
+    <p class="note" style="max-width:70ch">Her kod, ilgili eserin sayfasını açar. Kodlar <strong>${esc(base)}</strong> adresine göre üretildi. Site başka bir adreste yayınlanınca data.js içindeki <code>siteAdresi</code> alanını değiştirmek yeterli, kodlar kendiliğinden güncellenir. Kaydetmek için görsele basılı tut ya da sağ tıkla.</p>
+    ${V.kategoriler.map(k => `<h2 style="font-size:28px;margin-top:24px">${esc(k.ad)}</h2>
+      <div class="qrgrid">${V.eserler.filter(e=>e.kategori===k.id).map(e => {
+        const url = base + '#' + e.id;
+        const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+        const src = qr.createDataURL(8, 2);
+        return `<div class="qr"><img src="${src}" alt="${esc(e.ad)} QR kodu"><h3>${esc(e.ad)}</h3><div class="u">${esc(url)}</div>
+          <div class="row">${self === top ? `<a class="btn" href="${src}" download="qr-${esc(e.id)}.png">İndir</a>` : ''}<button class="btn" data-u="${esc(url)}">Adresi kopyala</button></div></div>`;
+      }).join('') || '<p class="note">Bu bölümde eser yok.</p>'}</div>`).join('')}
+  </div>`;
+  app.querySelectorAll('button[data-u]').forEach(b => b.addEventListener('click', () => {
+    navigator.clipboard?.writeText(b.dataset.u).then(() => { b.textContent = 'Kopyalandı'; }, () => { b.textContent = 'Kopyalanamadı'; });
+  }));
+}
+
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'qr') { if (window.qrcode) qrPage(); else window.addEventListener('load', qrPage, {once:true}); return; }
+  const e = V.eserler.find(x => x.id === h);
+  if (e) { e.noktalar = e.noktalar || []; e.quiz = e.quiz || []; eser(e); } else home();
+}
+addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
